@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WebSocket Test</title>
+</head>
+<body>
+    <h1>WebSocket Test</h1>
+    <div id="status">Not connected</div>
+    <button id="connect">Connect</button>
+    <button id="disconnect">Disconnect</button>
+    <div id="messages"></div>
+
+    <script>
+        let ws = null;
+
+        function log(message) {
+            console.log(message);
+            document.getElementById('messages').innerHTML += '<div>' + message + '</div>';
+        }
+
+        document.getElementById('connect').onclick = function() {
+            if (ws) {
+                log('Already connected');
+                return;
+            }
+
+            log('Connecting to WebSocket...');
+            ws = new WebSocket('ws://localhost:2700');
+
+            ws.onopen = function() {
+                log('WebSocket connected');
+                document.getElementById('status').textContent = 'Connected';
+                ws.send(JSON.stringify({ config: { sample_rate: 16000, words: false } }));
+                log('Config sent');
+            };
+
+            ws.onmessage = function(event) {
+                if (event.data instanceof ArrayBuffer) {
+                    log('Binary message received: ' + event.data.byteLength + ' bytes');
+                } else {
+                    log('Text message: ' + event.data);
+                }
+            };
+
+            ws.onclose = function(event) {
+                log('WebSocket closed: ' + event.code + ' ' + event.reason);
+                document.getElementById('status').textContent = 'Disconnected';
+                ws = null;
+            };
+
+            ws.onerror = function(error) {
+                log('WebSocket error: ' + error);
+            };
+        };
+
+        document.getElementById('disconnect').onclick = function() {
+            if (ws) {
+                ws.close();
+            }
+        };
+    </script>
+</body>
+</html>
+

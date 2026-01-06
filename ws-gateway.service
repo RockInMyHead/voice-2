@@ -1,0 +1,48 @@
+[Unit]
+Description=WebSocket Voice AI Gateway
+After=network.target
+Requires=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/ws-gateway
+Environment=PYTHONPATH=/opt/ws-gateway
+Environment=DEEPSEEK_API_KEY=your-key-here
+Environment=MODEL_PATH=/opt/ws-gateway/models/vosk-model-small-ru-0.22
+Environment=PORT=2700
+Environment=FRAME_MS=20
+Environment=VAD_MODE=2
+Environment=EARLY_PAUSE_MS=300
+Environment=FINAL_PAUSE_MS=1000
+Environment=STABLE_MS=300
+Environment=PARTIAL_RATE_LIMIT_MS=200
+Environment=MIN_WORDS_EARLY=2
+Environment=TTS_BASE_URL=http://127.0.0.1:8000
+Environment=TTS_MODEL=silero_ru
+Environment=TTS_VOICE=eugene
+Environment=TTS_SPEED=1.05
+Environment=TTS_EMOTION=neutral
+Environment=TTS_PAUSE=0.12
+Environment=TTS_TIMEOUT=10
+Environment=HEALTH_PORT=8080
+ExecStart=/opt/ws-gateway/.venv/bin/python backend/server.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ws-gateway
+
+# Безопасность
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ReadWritePaths=/opt/ws-gateway /tmp
+
+# Лимиты
+LimitNOFILE=65536
+MemoryLimit=1G
+
+[Install]
+WantedBy=multi-user.target

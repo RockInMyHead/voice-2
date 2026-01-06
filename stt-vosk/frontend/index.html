@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Vosk Realtime STT</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 20px; }
+    button { margin-right: 8px; }
+    #partial { color: #555; }
+    #final { white-space: pre-wrap; }
+    .row { margin: 10px 0; }
+  </style>
+</head>
+<body>
+  <h2>Realtime STT (Vosk, CPU)</h2>
+
+  <div class="row">
+    <button id="btnStart">Start</button>
+    <button id="btnStop" disabled>Stop</button>
+    <span id="status">idle</span>
+    <span id="wsStatus" style="margin-left: 10px; padding: 2px 8px; border-radius: 3px; background: #ffcccc; color: #cc0000;">WS: disconnected</span>
+  </div>
+
+  <div class="row">
+    <div><b>Partial:</b> <span id="partial"></span></div>
+  </div>
+
+  <div class="row">
+    <b>Final:</b>
+    <div id="final"></div>
+  </div>
+
+  <div class="row">
+    <b>Chat with DeepSeek:</b>
+    <div style="margin: 10px 0; font-size: 12px; color: #666;">
+      💡 После окончания речи (тишина 1 сек) вопрос автоматически отправится в DeepSeek
+    </div>
+    <div style="margin: 10px 0;">
+      <input type="text" id="questionInput" placeholder="Введите ваш вопрос..." style="width: 70%; padding: 8px;" />
+      <button id="askBtn">Спросить</button>
+      <button id="testBtn" style="margin-left: 10px;">Тест DeepSeek</button>
+    </div>
+    <div id="chatHistory" style="border: 1px solid #ccc; padding: 10px; height: 200px; overflow-y: auto; background: #f9f9f9;"></div>
+  </div>
+
+  <script type="module" src="./app.js?v=20250105"></script>
+</body>
+</html>
+

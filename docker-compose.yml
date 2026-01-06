@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  tts-service:
+    build:
+      context: ./tts-service
+      dockerfile: Dockerfile
+    ports:
+      - "8002:8002"
+    environment:
+      - REALTIME_MODE=1
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  stt-backend:
+    build:
+      context: ./stt-vosk/backend
+      dockerfile: Dockerfile
+    ports:
+      - "2700:2700"
+      - "8081:8081"
+    environment:
+      - LLM_API_KEY=${LLM_API_KEY}
+      - TTS_BASE_URL=http://tts-service:8002
+    depends_on:
+      tts-service:
+        condition: service_healthy
+    volumes:
+      - ./models:/app/models:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./stt-vosk/frontend
+      dockerfile: Dockerfile
+    ports:
+      - "2701:80"
+    depends_on:
+      - stt-backend
+    restart: unless-stopped

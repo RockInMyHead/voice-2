@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Assistant Integration Demo</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .connected { background: #d4edda; color: #155724; }
+        .disconnected { background: #f8d7da; color: #721c24; }
+        .recording { background: #fff3cd; color: #856404; }
+        button { padding: 10px 20px; margin: 5px; border: none; border-radius: 5px; cursor: pointer; }
+        #start-btn { background: #28a745; color: white; }
+        #stop-btn { background: #dc3545; color: white; }
+        #reset-btn { background: #ffc107; color: black; }
+        #partial { font-weight: bold; color: #007bff; }
+        #final { white-space: pre-wrap; border: 1px solid #ddd; padding: 10px; min-height: 100px; }
+        #llm-output { background: #f8f9fa; padding: 10px; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <h1>🎤 Voice Assistant Integration Demo</h1>
+
+    <div id="status" class="status disconnected">
+        Status: Disconnected
+    </div>
+
+    <div>
+        <button id="connect-btn">🔌 Подключиться</button>
+        <button id="start-btn" disabled>🎤 Начать запись</button>
+        <button id="stop-btn" disabled>⏹️ Остановить</button>
+        <button id="reset-btn" disabled>🔄 Сброс</button>
+    </div>
+
+    <div style="margin: 20px 0;">
+        <div><strong>Partial:</strong> <span id="partial">-</span></div>
+    </div>
+
+    <div style="margin: 20px 0;">
+        <div><strong>Final:</strong></div>
+        <pre id="final">-</pre>
+    </div>
+
+    <div style="margin: 20px 0;">
+        <div><strong>LLM Response:</strong></div>
+        <div id="llm-output">-</div>
+    </div>
+
+    <div style="margin: 20px 0; padding: 10px; background: #e9ecef; border-radius: 5px;">
+        <strong>Инструкции:</strong>
+        <ol>
+            <li>Нажмите "Подключиться" для соединения с сервером</li>
+            <li>Нажмите "Начать запись" и говорите</li>
+            <li>После паузы текст будет обработан LLM</li>
+            <li>Услышите голосовой ответ</li>
+        </ol>
+    </div>
+
+    <script>
+        // PCM Worklet для обработки аудио
+        const pcmWorkletCode = `
+            class PCMWorklet extends AudioWorkletProcessor {
+                process(inputs, outputs, parameters) {
+                    const input = inputs[0];
+                    if (!input || !input[0]) return true;
+
+                    const channelData = input[0];
+                    const pcm = new Int16Array(channelData.length);
+
+                    for (let i = 0; i < channelData.length; i++) {
+                        pcm[i] = Math.max(-32768, Math.min(32767, channelData[i] * 32768));
+                    }
+
+                    this.port.postMessage({ pcm: pcm });
+                    return true;
+                }
+            }
+            registerProcessor('pcm-worklet', PCMWorklet);
+        `;
+
+        // Создание blob для worklet
+        const workletBlob = new Blob([pcmWorkletCode], { type: 'application/javascript' });
+        const workletUrl = URL.createObjectURL(workletBlob);
+
+        class VoiceAssistantIntegration {
+            constructor(options = {}) {
+                this.serverUrl = options.serverUrl || 'ws://localhost:2700';
+                this.onPartial = options.onPartial || (() => {});
+                this.onFinal = options.onFinal || (() => {});
+                this.onLLMDelta = options.onLLMDelta || (() => {});
+                this.onAudio = options.onAudio || (() => {});
+                this.onError = options.onError || (() => {});
+                this.onStatusChange = options.onStatusChange || (() => {});
+
+                this.ws = null;
+                this.audioContext = null;
+                this.stream = null;
+                this.workletNode = null;
+                this.isRecording = false;
+            }
+
+            async connect() {
+                return new Promise((resolve, reject) => {
+                    this.ws = new WebSocket(this.serverUrl);
+                    this.onStatusChange('connecting');
+
+                    this.ws.onopen = () => {
+                        this.onStatusChange('connected');
+                        // Отправка конфигурации
+                        this.ws.send(JSON.stringify({
+                            config: { sample_rate: 16000, words: false }
+                        }));
+                        resolve();
+                    };
+
+                    this.ws.onmessage = (event) => this.handleMessage(event);
+                    this.ws.onclose = () => this.onStatusChange('disconnected');
+                    this.ws.onerror = (error) => {
+                        this.onStatusChange('error');
+                        reject(error);
+                    };
+                });
+            }
+
+            handleMessage(event) {
+                if (event.data instanceof ArrayBuffer) {
+                    this.handleBinaryAudio(event.data);
+                    return;
+                }
+
+                const data = JSON.parse(event.data);
+
+                switch (data.type) {
+                    case 'partial':
+                        this.onPartial(data.partial);
+                        break;
+                    case 'final':
+                        this.onFinal(data.text);
+                        break;
+                    case 'llm_delta':
+                        this.onLLMDelta(data.delta);
+                        break;
+                    case 'tts_audio':
+                        // Ожидаем бинарные данные
+                        break;
+                    case 'llm_error':
+                    case 'tts_error':
+                        this.onError(data.error);
+                        break;
+                    default:
+                        console.log('Unknown message:', data);
+                }
+            }
+
+            handleBinaryAudio(data) {
+                const buffer = new Uint8Array(data);
+
+                // Проверка MAGIC (AUD0)
+                if (buffer.length < 14 || !buffer.slice(0, 4).every((b, i) => b === [65, 85, 68, 48][i])) {
+                    return;
+                }
+
+                // Парсинг заголовка
+                const view = new DataView(buffer.buffer);
+                const utteranceId = view.getUint32(4, true);
+                const mimeId = view.getUint16(8, true);
+                const payloadLen = view.getUint32(10, true);
+
+                if (mimeId !== 1) return; // Только WAV
+
+                const wavBytes = buffer.slice(14, 14 + payloadLen);
+                this.onAudio(wavBytes, utteranceId);
+            }
+
+            async startRecording() {
+                if (this.isRecording) return;
+
+                try {
+                    this.stream = await navigator.mediaDevices.getUserMedia({
+                        audio: {
+                            channelCount: 1,
+                            sampleRate: 16000,
+                            echoCancellation: true,
+                            noiseSuppression: true,
+                            autoGainControl: true
+                        }
+                    });
+
+                    this.audioContext = new AudioContext({ sampleRate: 16000 });
+                    const source = this.audioContext.createMediaStreamSource(this.stream);
+
+                    await this.audioContext.audioWorklet.addModule(workletUrl);
+                    this.workletNode = new AudioWorkletNode(this.audioContext, 'pcm-worklet');
+
+                    this.workletNode.port.onmessage = (event) => {
+                        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                            this.ws.send(event.data.pcm);
+                        }
+                    };
+
+                    source.connect(this.workletNode);
+                    this.isRecording = true;
+                    this.onStatusChange('recording');
+
+                } catch (error) {
+                    console.error('Failed to start recording:', error);
+                    throw error;
+                }
+            }
+
+            stopRecording() {
+                if (!this.isRecording) return;
+
+                if (this.workletNode) {
+                    this.workletNode.disconnect();
+                    this.workletNode = null;
+                }
+
+                if (this.stream) {
+                    this.stream.getTracks().forEach(track => track.stop());
+                    this.stream = null;
+                }
+
+                if (this.audioContext) {
+                    this.audioContext.close();
+                    this.audioContext = null;
+                }
+
+                this.isRecording = false;
+                this.onStatusChange('connected');
+            }
+
+            reset() {
+                if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                    this.ws.send(JSON.stringify({ reset: 1 }));
+                }
+            }
+
+            disconnect() {
+                this.stopRecording();
+                if (this.ws) {
+                    this.ws.close();
+                    this.ws = null;
+                }
+                this.onStatusChange('disconnected');
+            }
+        }
+
+        // Инициализация
+        let assistant = null;
+
+        function updateStatus(status) {
+            const statusEl = document.getElementById('status');
+            const startBtn = document.getElementById('start-btn');
+            const stopBtn = document.getElementById('stop-btn');
+            const resetBtn = document.getElementById('reset-btn');
+
+            statusEl.className = 'status';
+
+            switch (status) {
+                case 'connecting':
+                    statusEl.textContent = 'Status: Connecting...';
+                    statusEl.classList.add('disconnected');
+                    break;
+                case 'connected':
+                    statusEl.textContent = 'Status: Connected ✅';
+                    statusEl.classList.add('connected');
+                    startBtn.disabled = false;
+                    stopBtn.disabled = true;
+                    resetBtn.disabled = false;
+                    break;
+                case 'recording':
+                    statusEl.textContent = 'Status: Recording 🎤';
+                    statusEl.classList.add('recording');
+                    startBtn.disabled = true;
+                    stopBtn.disabled = false;
+                    resetBtn.disabled = false;
+                    break;
+                case 'disconnected':
+                    statusEl.textContent = 'Status: Disconnected ❌';
+                    statusEl.classList.add('disconnected');
+                    startBtn.disabled = true;
+                    stopBtn.disabled = true;
+                    resetBtn.disabled = true;
+                    break;
+                case 'error':
+                    statusEl.textContent = 'Status: Error ❌';
+                    statusEl.classList.add('disconnected');
+                    break;
+            }
+        }
+
+        document.getElementById('connect-btn').onclick = async () => {
+            try {
+                assistant = new VoiceAssistantIntegration({
+                    onPartial: (text) => {
+                        document.getElementById('partial').textContent = text || '-';
+                    },
+                    onFinal: (text) => {
+                        const finalEl = document.getElementById('final');
+                        if (text) {
+                            finalEl.textContent += (finalEl.textContent !== '-' ? '\n' : '') + text;
+                        }
+                    },
+                    onLLMDelta: (delta) => {
+                        const llmEl = document.getElementById('llm-output');
+                        llmEl.textContent += delta;
+                    },
+                    onAudio: (wavBytes, utteranceId) => {
+                        // Воспроизведение аудио
+                        const blob = new Blob([wavBytes], { type: 'audio/wav' });
+                        const url = URL.createObjectURL(blob);
+                        const audio = new Audio(url);
+                        audio.play().catch(e => console.log('Audio play failed:', e));
+                    },
+                    onError: (error) => {
+                        console.error('Assistant error:', error);
+                        alert('Error: ' + error);
+                    },
+                    onStatusChange: updateStatus
+                });
+
+                await assistant.connect();
+            } catch (error) {
+                console.error('Connection failed:', error);
+                updateStatus('error');
+            }
+        };
+
+        document.getElementById('start-btn').onclick = () => {
+            if (assistant) assistant.startRecording();
+        };
+
+        document.getElementById('stop-btn').onclick = () => {
+            if (assistant) assistant.stopRecording();
+        };
+
+        document.getElementById('reset-btn').onclick = () => {
+            if (assistant) assistant.reset();
+        };
+
+        // Инициализация
+        updateStatus('disconnected');
+    </script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+[Unit]
+Description=TTS Service (Silero)
+After=network.target
+Requires=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/tts-service
+Environment=PYTHONPATH=/opt/tts-service
+Environment=REALTIME_MODE=1
+ExecStart=/opt/tts-service/.venv/bin/python app.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=tts-service
+
+# Безопасность
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ReadWritePaths=/opt/tts-service /tmp
+
+# Лимиты
+LimitNOFILE=65536
+MemoryLimit=2G
+
+[Install]
+WantedBy=multi-user.target
