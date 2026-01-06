@@ -1,33 +1,33 @@
-# AI Voice Assistant
+# AI Голосовой Ассистент
 
-Real-time voice assistant with speech recognition, LLM integration, and text-to-speech synthesis.
+Ассистент реального времени с распознаванием речи, интеграцией с LLM и синтезом речи в текст.
 
-## Components
+## Компоненты
 
-- **STT Backend**: Vosk-based speech recognition with LLM integration
-- **TTS Service**: Text-to-speech synthesis (Silero/OpenAI)
-- **Frontend**: Web interface for voice interaction
+- **STT Backend**: Распознавание речи на базе Vosk с интеграцией LLM
+- **TTS Service**: Синтез речи в текст (Silero/OpenAI)
+- **Frontend**: Веб-интерфейс для голосового взаимодействия
 
-## Quick Deployment
+## Быстрое развертывание
 
-### 1. System Requirements
+### 1. Системные требования
 
 - Python 3.11+
-- 8GB+ RAM (recommended)
+- 8ГБ+ ОЗУ (рекомендуется)
 - Linux/Windows/macOS
-- Internet connection for LLM APIs
+- Интернет-соединение для API LLM
 
-### 2. Download Models
+### 2. Скачивание моделей
 
 ```bash
-# STT Model (Russian)
+# STT Модель (Русская)
 cd stt-vosk/backend
 wget https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
 unzip vosk-model-small-ru-0.22.zip
-# Set MODEL_PATH=/path/to/vosk-model-small-ru-0.22
+# Установите MODEL_PATH=/path/to/vosk-model-small-ru-0.22
 ```
 
-### 3. Install Dependencies
+### 3. Установка зависимостей
 
 ```bash
 # Backend
@@ -39,121 +39,121 @@ cd ../../tts-service
 pip install -r requirements.txt
 ```
 
-### 4. Configure Environment
+### 4. Настройка окружения
 
 ```bash
 cd ../stt-vosk/backend
 cp env.example .env
-# Edit .env with your API keys
+# Отредактируйте .env с вашими API ключами
 ```
 
-### 5. Start Services
+### 5. Запуск сервисов
 
 ```bash
-# Terminal 1: TTS Service
+# Терминал 1: TTS Service
 cd tts-service
 python app.py
 
-# Terminal 2: STT Backend
+# Терминал 2: STT Backend
 cd ../stt-vosk/backend
 ./start.sh
 
-# Terminal 3: Frontend
+# Терминал 3: Frontend
 cd ../frontend
 python -m http.server 2701
 ```
 
-### 6. Access
+### 6. Доступ
 
-Open `http://localhost:2701` in your browser.
+Откройте `http://localhost:2701` в вашем браузере.
 
-## Configuration Options
+## Параметры конфигурации
 
-### LLM Providers
+### Провайдеры LLM
 
-**OpenAI (recommended):**
+**OpenAI (рекомендуется):**
 ```bash
 LLM_PROVIDER=openai
 LLM_API_KEY=sk-proj-...
 LLM_MODEL=gpt-3.5-turbo
 ```
 
-**DeepSeek (alternative):**
+**DeepSeek (альтернатива):**
 ```bash
 LLM_PROVIDER=deepseek
 LLM_API_KEY=your_deepseek_key
 LLM_BASE_URL=https://api.deepseek.com
 ```
 
-### TTS Providers
+### Провайдеры TTS
 
-**Local Silero (free, offline):**
+**Локальный Silero (бесплатный, оффлайн):**
 ```bash
 TTS_PROVIDER=local
 TTS_BASE_URL=http://127.0.0.1:8002
 ```
 
-**OpenAI TTS (premium quality):**
+**OpenAI TTS (премиум качество):**
 ```bash
 TTS_PROVIDER=openai
 TTS_API_KEY=sk-proj-...
 ```
 
-## Production Deployment
+## Продакшн развертывание
 
 ### Docker
 
 ```bash
-# Build images
+# Сборка образов
 docker build -t stt-backend ./stt-vosk/backend
 docker build -t tts-service ./tts-service
 
-# Run services
+# Запуск сервисов
 docker run -p 2700:2700 -p 8081:8081 stt-backend
 docker run -p 8002:8002 tts-service
 ```
 
 ### Nginx + Systemd
 
-See `stt-vosk/backend/README.md` for production setup instructions.
+Смотрите `stt-vosk/backend/README.md` для инструкций по настройке продакшена.
 
-## API Documentation
+## API Документация
 
-### WebSocket Protocol
+### WebSocket Протокол
 
-Connect to `ws://your-server:2700`
+Подключитесь к `ws://your-server:2700`
 
-**Send audio:** Raw PCM 16-bit mono 16kHz audio chunks
-**Receive:** JSON messages with recognition results
+**Отправка аудио:** Сырые PCM 16-bit mono 16kHz аудио чанки
+**Получение:** JSON сообщения с результатами распознавания
 
-### Health Checks
+### Проверки здоровья
 
 - STT Backend: `http://your-server:8081/health`
 - TTS Service: `http://your-server:8002/health`
 
-## Features
+## Функции
 
-- 🎤 **Real-time STT**: Vosk engine with Russian/English support
-- 🤖 **LLM Integration**: OpenAI GPT or DeepSeek
-- 🔊 **TTS**: Multiple voices and providers
-- 🎯 **Voice Activity Detection**: Automatic speech endpointing
-- 🚫 **Barge-in Protection**: Prevents interrupting responses
-- 📝 **Smart ACK**: 20 randomized confirmation messages
-- 🌐 **Web Interface**: Browser-based voice interaction
+- 🎤 **STT реального времени**: Движок Vosk с поддержкой русского/английского
+- 🤖 **Интеграция LLM**: OpenAI GPT или DeepSeek
+- 🔊 **TTS**: Множество голосов и провайдеров
+- 🎯 **Обнаружение голосовой активности**: Автоматическое определение конца речи
+- 🚫 **Защита от прерываний**: Предотвращает прерывание ответов
+- 📝 **Умное подтверждение**: 20 рандомизированных сообщений подтверждения
+- 🌐 **Веб-интерфейс**: Голосовое взаимодействие через браузер
 
-## Performance
+## Производительность
 
-- **Latency**: <500ms for STT, <2s for LLM response
-- **Accuracy**: 95%+ for Russian speech
-- **Concurrent users**: 10-50 depending on hardware
+- **Задержка**: <500мс для STT, <2с для ответа LLM
+- **Точность**: 95%+ для русской речи
+- **Одновременные пользователи**: 10-50 в зависимости от оборудования
 
-## Troubleshooting
+## Устранение неисправностей
 
-1. **Port conflicts**: Check if ports 2700, 2701, 8002, 8081 are free
-2. **Model loading**: Ensure `MODEL_PATH` points to valid Vosk model
-3. **API keys**: Verify LLM and TTS API keys are active
-4. **Memory usage**: Monitor RAM usage (models need 2-4GB)
+1. **Конфликты портов**: Проверьте, свободны ли порты 2700, 2701, 8002, 8081
+2. **Загрузка модели**: Убедитесь, что `MODEL_PATH` указывает на корректную модель Vosk
+3. **API ключи**: Проверьте активность API ключей LLM и TTS
+4. **Использование памяти**: Мониторьте использование ОЗУ (модели требуют 2-4ГБ)
 
-## License
+## Лицензия
 
 MIT
